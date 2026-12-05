@@ -1,13 +1,26 @@
 import { JSDOM } from 'jsdom';
 import { SITE, validCookie } from './session.js';
 import { fail, SafeError } from './errors.js';
+import { PACKAGE_NAME, VERSION } from './package-info.js';
 
 export function documentOf(html, url = SITE) {
   const dom = new JSDOM(html, { url }); // 不執行 scripts、不下載 resources。
   return dom.window.document;
 }
 export function challenge(html) {
-  return /cf-chl-|challenge-platform|id=["']challenge-form|<title>\s*(Just a moment|Attention Required)|verify you are human/i.test(html);
+  // 背景 JavaScript Detections 也會載入 challenge-platform；資源名稱不是阻擋證據。
+  if(!/^\s*</.test(html) || !/<(?:!doctype\s+html|html|head|body|title|form|div|main|h[1-6])\b/i.test(html)) return false;
+  const dom=new JSDOM(html);
+  try {
+    const doc=dom.window.document;
+    if(/^(?:Just a moment(?:\s|[.!…]|$)|Attention Required(?:\s|[!|]|$))/i.test(doc.title.trim())) return true;
+    // 排除非畫面內容與使用者貼上的程式碼／說明，避免把引述誤認為驗證畫面。
+    for(const node of doc.querySelectorAll('script, style, template, pre, code, textarea, #script-content, [hidden], [aria-hidden="true"]')) node.remove();
+    const visible=node=>{for(let parent=node;parent;parent=parent.parentElement)if(/display\s*:\s*none|visibility\s*:\s*hidden/i.test(parent.getAttribute('style')??''))return false;return true;};
+    const controls=doc.querySelectorAll('#challenge-form, #cf-challenge-running, #challenge-running, form[action*="/cdn-cgi/challenge-platform/"]');
+    if([...controls].some(visible)) return true;
+    return [...doc.querySelectorAll('h1, h2, [role="heading"]')].some(node=>visible(node)&&/^(?:verify (?:that )?you are human|verifying (?:you are human|your (?:browser|connection))|checking your browser|確認您是(?:真人|人類)|驗證您是(?:真人|人類))(?:\s|[.!。！…]|$)/i.test(node.textContent.trim()));
+  } finally {dom.window.close();}
 }
 export class WebClient {
   constructor(store, { origin = SITE, fetcher = fetch, timeout = 20_000 } = {}) {
@@ -25,7 +38,7 @@ export class WebClient {
     const allowed = target => target.origin === this.origin || (anonymous && !write && this.origin === SITE && ((target.origin === 'https://update.greasyfork.org' && /^\/scripts\/\d+(?:\/|\.)/.test(target.pathname)) || (target.origin === 'https://api.greasyfork.org' && /^\/zh-TW\/(?:scripts|users)(?:[/.]|$)/.test(target.pathname))));
     for (let n = 0; n < 6; n++) {
       if (!allowed(url) || url.username || url.password) fail('unsafe_redirect', '已阻擋跨來源請求，未傳送 Cookie。');
-      const headers = { Accept: 'text/html,application/json', 'User-Agent': 'greasyfork-mcp/0.1.0' };
+      const headers = { Accept: 'text/html,application/json', 'User-Agent': `${PACKAGE_NAME}/${VERSION}` };
       if (secret) headers.Cookie = `_greasyfork_session=${secret}`;
       if (method !== 'GET') { headers.Origin = this.origin; headers.Referer = this.origin + '/'; }
       if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -52,7 +65,7 @@ export class WebClient {
         for await (const chunk of response.body ?? []) { bytes += chunk.length; if(bytes > 5_000_000) { await response.body?.cancel().catch(() => {}); fail('response_too_large', '網站回應過大。'); } chunks.push(chunk); }
         text = Buffer.concat(chunks).toString('utf8');
       } catch(e) { if(e instanceof SafeError) throw e; fail(write ? 'unknown' : 'network_error', '讀取回應失敗；寫入可能已完成，請先讀回。'); }
-      if ([403, 429].includes(response.status) || challenge(text)) fail('site_blocked', '網站機器人驗證或流量限制，已停止；不嘗試繞過。', { httpStatus: response.status, outcome: write ? 'unknown' : 'rejected' });
+      if ([403, 429].includes(response.status) || response.headers.get('cf-mitigated') === 'challenge' || challenge(text)) fail('site_blocked', '網站機器人驗證或流量限制，已停止；不嘗試繞過。', { httpStatus: response.status, outcome: write ? 'unknown' : 'rejected' });
       if (response.status === 401) fail('not_authenticated', 'Session 已失效，請重新登入。');
       if (!response.ok && ![404, 410, 422].includes(response.status)) fail(write ? 'unknown' : 'http_error', '網站拒絕操作；請讀回確認狀態。', { httpStatus: response.status });
       if (persistCookie && secret !== initialSecret) {

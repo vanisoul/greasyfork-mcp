@@ -2,7 +2,7 @@
 
 以正常 HTTPS 網站表單與 CSRF 管理 Greasy Fork 腳本的 stdio MCP。**Cookie 不進模型對話；瀏覽器在自己的 Mac，遠端 server 不需要 DISPLAY。**
 
-目前版本 **0.1.1**。npm 上架狀態請以 [npm 套件頁](https://www.npmjs.com/package/greasyfork-mcp) 與 [GitHub 發布 workflow](https://github.com/vanisoul/greasyfork-mcp/actions/workflows/publish.yml) 為準；套件尚未上架時可使用下方 tarball 流程。已完成本機假站與 MCP client 測試，尚未完成真實帳號登入／寫入驗收。網站表單可能變動，請先預覽再確認，不要將未知結果當成失敗而直接重送。
+目前版本 **0.1.2**。npm 上架狀態請以 [npm 套件頁](https://www.npmjs.com/package/greasyfork-mcp) 與 [GitHub 發布 workflow](https://github.com/vanisoul/greasyfork-mcp/actions/workflows/publish.yml) 為準；套件尚未上架時可使用下方 tarball 流程。已完成本機假站與 MCP client 測試，尚未完成真實帳號登入／寫入驗收。網站表單可能變動，請先預覽再確認，不要將未知結果當成失敗而直接重送。
 
 ## 開始使用
 
@@ -23,13 +23,13 @@ npm pack
   "mcpServers": {
     "greasyfork": {
       "command": "npx",
-      "args": ["--yes", "greasyfork-mcp@0.1.1"]
+      "args": ["--yes", "greasyfork-mcp@0.1.2"]
     }
   }
 }
 ```
 
-Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.1 install-browser`；之後呼叫 `greasyfork_login({"sshTarget":"home-dev"})`，在 Mac 執行回傳指令。正式版不需 `GREASYFORK_LOGIN_PACKAGE` 覆寫。
+Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.2 install-browser`；之後呼叫 `greasyfork_login({"sshTarget":"home-dev"})`，在 Mac 執行回傳指令。正式版不需 `GREASYFORK_LOGIN_PACKAGE` 覆寫。
 
 開發版 MCP 設定：
 
@@ -40,7 +40,7 @@ Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.1 install-browser`；之
       "command": "node",
       "args": ["/home/ansible/repo/github/vanisoul/greasyfork-mcp/src/cli.js"],
       "env": {
-        "GREASYFORK_LOGIN_PACKAGE": "/Users/YOUR_NAME/Downloads/greasyfork-mcp-0.1.1.tgz"
+        "GREASYFORK_LOGIN_PACKAGE": "/Users/YOUR_NAME/Downloads/greasyfork-mcp-0.1.2.tgz"
       }
     }
   }
@@ -54,13 +54,13 @@ Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.1 install-browser`；之
 1. 在遠端執行 `npm pack` 後，以自己正常的檔案傳輸方式將 tarball 複製到 Mac。例如在 **Mac** 終端機執行：
 
    ```bash
-   scp home-dev:/home/ansible/repo/github/vanisoul/greasyfork-mcp/greasyfork-mcp-0.1.1.tgz ~/Downloads/
+   scp home-dev:/home/ansible/repo/github/vanisoul/greasyfork-mcp/greasyfork-mcp-0.1.2.tgz ~/Downloads/
    ```
 
 2. 若要使用 Playwright 人工登入瀏覽器，在 **Mac** 安裝本套件使用的 Chromium：
 
    ```bash
-   npx --yes ~/Downloads/greasyfork-mcp-0.1.1.tgz install-browser
+   npx --yes ~/Downloads/greasyfork-mcp-0.1.2.tgz install-browser
    ```
 
    一般瀏覽器的人工 Cookie 模式不需要安裝 Playwright Chromium。遠端 MCP 不需安裝瀏覽器或圖形桌面。
@@ -74,7 +74,7 @@ Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.1 install-browser`；之
 4. 在 **Mac，不是遠端 SSH shell** 執行工具回傳的 `command`，例如：
 
    ```bash
-   npx --yes /Users/YOUR_NAME/Downloads/greasyfork-mcp-0.1.1.tgz login \
+   npx --yes /Users/YOUR_NAME/Downloads/greasyfork-mcp-0.1.2.tgz login \
      --ssh home-dev --ticket ONE_TIME_TICKET
    ```
 
@@ -83,7 +83,7 @@ Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.1 install-browser`；之
 5. 如果一般瀏覽器可以登入、Playwright 卻陷入機器人驗證，**重新取得票證**，改在 Mac 執行回傳的 `manualCookieCommand`：
 
    ```bash
-   npx --yes /Users/YOUR_NAME/Downloads/greasyfork-mcp-0.1.1.tgz login \
+   npx --yes /Users/YOUR_NAME/Downloads/greasyfork-mcp-0.1.2.tgz login \
      --ssh home-dev --ticket NEW_ONE_TIME_TICKET --manual-cookie
    ```
 
@@ -94,6 +94,8 @@ Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.1 install-browser`；之
 同機登入可省略 `sshTarget`／`--ssh`。SSH 必須可連到執行 MCP 的同一台主機及 loopback 網路命名空間；容器的 loopback 不一定等於 SSH 主機。
 
 **0.1.0 的 SSH 小幫手有 Host／連接埠不一致問題，請升級至 0.1.1。** 0.1.1 將本機 SSH 轉送埠與 HTTP Host 的票證埠分開，保留接收端嚴格 Host／nonce／Origin 驗證；GET 與 callback 都使用同一規則。新版小幫手可交接仍有效的舊版 server 票證；但請一併更新 MCP 並重新取得票證，避免繼續產生舊版指令。重啟接收端後舊票證必須作廢，不得重用。
+
+**0.1.1 以前會把正常 Cloudflare 背景 script 誤判為機器人驗證，登入請使用 0.1.2。** 新版只依實際驗證標題、畫面／表單及 `cf-mitigated: challenge` 回應標頭判斷；HTTP 403／429 仍停止，不執行或繞過驗證。MCP 與 Mac 小幫手都要更新；Pi 設定更新後由使用者執行 `/reload`，重新取得票證。
 
 票證有效五分鐘、含隨機 nonce、一次交接嘗試後失效，callback 僅綁 `127.0.0.1`。MCP 重啟後票證與確認 handle 都失效。不會把 OAuth callback code 當作 Session，也不交接 Cloudflare 或 GitHub Cookie。**本機成功不保證同一 Session 在遠端可用。**
 
@@ -234,7 +236,7 @@ SSH 傳輸已用本機隔離 OpenSSH server／client 實際驗證，但目前未
 
 ### 發布指令
 
-目前修正版為 `0.1.1`，發布使用 `v0.1.1`。先完成測試、提交並合併到 main：
+目前修正版為 `0.1.2`，發布使用 `v0.1.2`。先完成測試、提交並合併到 main：
 
 ```bash
 git switch main
@@ -247,22 +249,22 @@ npm run release:pack
 確認 npm Trusted Publisher 後建立新 Tag 並推送到既有 origin，由鏡像送到 GitHub：
 
 ```bash
-git tag -a v0.1.1 -m "release: v0.1.1"
+git tag -a v0.1.2 -m "release: v0.1.2"
 git push origin main
-git push origin v0.1.1
+git push origin v0.1.2
 ```
 
 若 Tag 尚未同步到 GitHub，先檢查鏡像設定與同步結果，不額外對 GitHub 重複 push。已存在的 Tag 不擅自移動或強制覆寫；更改 workflow 後重新執行舊 Tag，仍會使用舊 commit 的程式。npm 版本不可覆寫；下一版須更新 package.json、登入指令版本與更新紀錄。
 
-若既有 Tag 已同步但沒有對應的發布執行紀錄，可從 GitHub 的 `Publish npm package` → `Run workflow`，選擇 **main** 並輸入既有 Tag（例如 `v0.1.1`），或執行：
+若既有 Tag 已同步但沒有對應的發布執行紀錄，可從 GitHub 的 `Publish npm package` → `Run workflow`，選擇 **main** 並輸入既有 Tag（例如 `v0.1.2`），或執行：
 
 ```bash
-gh workflow run publish.yml --repo vanisoul/greasyfork-mcp --ref main -f tag=v0.1.1
+gh workflow run publish.yml --repo vanisoul/greasyfork-mcp --ref main -f tag=v0.1.2
 ```
 
 手動入口使用 main 的發布流程，另外 checkout 指定 Tag 的原始碼；核對版本、Tag commit、main 歷史與 artifact SHA-512 後才直接發布。它不移動舊 Tag，也不把 workflow commit 冒充套件來源 commit。
 
-發布結果以 GitHub Actions 與 `npm view greasyfork-mcp@0.1.1 version dist.integrity` 讀回驗證；Git push 成功不等於 npm 已上架。這是與參考案例相同的 **直接 npm publish**，不會在 Staged Packages 產生待審請求。
+發布結果以 GitHub Actions 與 `npm view greasyfork-mcp@0.1.2 version dist.integrity` 讀回驗證；Git push 成功不等於 npm 已上架。這是與參考案例相同的 **直接 npm publish**，不會在 Staged Packages 產生待審請求。
 
 ## 授權
 

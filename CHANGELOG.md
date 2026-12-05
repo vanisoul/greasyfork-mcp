@@ -1,5 +1,17 @@
 # 更新紀錄
 
+## [0.1.2] — 2026-12-05
+
+### 修正
+
+- 修正正常登入／帳號頁含 Cloudflare 背景 challenge-platform script 時，被誤判為 HTTP 200 機器人驗證頁的問題。改查實際 DOM 驗證畫面與官方 cf-mitigated 標頭；403／429 與真正 challenge 仍立即停止，不繞過驗證。
+- 忽略 scripts、註解、隱藏內容、程式碼與腳本說明中的驗證字詞引用，補上正常背景 script 與真正驗證頁的回歸測試。
+- CLI、MCP handshake、登入指令與 HTTP User-Agent 統一由 package.json 讀取版本，移除固定 0.1.0 的 User-Agent。
+
+### 驗證界線
+
+- 無 Cookie 的公開登入頁實測 HTTP 200、正常密碼表單、challenge=false。這不代表完成真實帳號登入或寫入驗收；仍需更新 MCP 與 Mac 小幫手後由使用者重新登入。
+
 ## [0.1.1] — 2026-12-05
 
 ### 修正

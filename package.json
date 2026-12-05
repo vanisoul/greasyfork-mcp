@@ -1,6 +1,6 @@
 {
   "name": "greasyfork-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Greasy Fork MCP：安全登入交接與腳本管理",
   "type": "module",
   "license": "MIT",
