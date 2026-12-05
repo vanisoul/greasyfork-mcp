@@ -1,5 +1,19 @@
 # 更新紀錄
 
+## [0.1.3] — 2026-12-05
+
+### 修正
+
+- 自有腳本清單直接沿用 users/edit 已交叉驗證的 canonical profile URL，首頁不加 page=1，不再丟棄帳號 slug。
+- mine 分支不再忽略 q，明確以名稱／描述做當頁篩選，回傳 filterScope、hasMore 與 HTTP 讀回狀態，不自動追頁。
+- 403／429／challenge 回傳安全的證據分類；403 原因未確認時不武斷歸因限流。拒絕外站帳號導覽，保留同源 Cookie、CSRF、表單 action 與原始 code 防護。
+- HTML 表單請求使用 text/html，公開 JSON 使用 application/json；維持產品 User-Agent，不冒充瀏覽器。
+
+### 升級與驗證界線
+
+- 保留現有 session.json、位置與格式，更新 MCP 後 /reload 即沿用登入，不需 logout 或重新貼 Cookie。
+- 使用者 pane 已證實 current_user 的 canonical URL；403 的唯一根因尚未獨立確認。修正版清單必須在同一帳號 Session 下取得實站唯讀讀回後才能宣稱通過，ANIHK 寫入仍暫停。
+
 ## [0.1.2] — 2026-12-05
 
 ### 修正

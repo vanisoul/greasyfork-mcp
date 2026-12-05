@@ -29,6 +29,22 @@ SDK、Playwright、jsdom 與 GitHub REST API 文件已透過 Context7 查詢；�
 - 刪除狀態從正常刪除頁的表單能力辨識，無表單時不宣稱未刪除；可回傳 null／契約錯誤。
 - 只接受作者流程，出現 moderator reason／locked／banned 欄位即停止，不做管理員封鎖。
 
+## 0.1.3 對齊既有成功 HTTP 表單流程
+
+| 成功基準 | 對齊方式／驗證界線 |
+|---|---|
+| users/edit 以 user[name] 與導覽交叉驗證 | 保留，並拒絕外站導覽；目前使用者 pane 已讀回 429936／vanisoul／canonical profile URL |
+| 以實際 /users/ID-slug 讀列表 | mine 使用 verify 回傳 URL，首頁不加 query；q 明確為當頁篩選，不假稱全帳號搜尋 |
+| GET versions/new → 原表單 POST form.action | 保留目前表單解析、同源與腳本 ID 驗證，不新增 JSON 寫入或猜測 slug |
+| 保留 hidden、重複欄位、authenticity_token | 保留 successful controls 與 CSRF 檢查；未勾選 checkbox 不送出 |
+| 逐項 namespace 變更確認 | 不預先略過；僅網站實際列出且使用者明確同意時提交 |
+| 重送使用原始 code、說明單改不升 @version | 保留 DOM textarea 第一個換行語意與預覽 code，不重用警告頁污染內容 |
+| admin sync_update／update_promoted | 保留實際表單 action 與 PATCH override，未更換為猜測的 sync 端點 |
+| requests.Session、Accept text/html | MCP 同樣維持同源 Session；HTML 使用 text/html，JSON 使用 application/json；不複製 Mozilla User-Agent 冒充瀏覽器 |
+| 真實 403／429／challenge | 立即停止、不重試；只回傳安全路徑／分類，不推論所有 403 都是限流 |
+
+Session 儲存模組未更動；reload 不等於 logout。請保留目前私有設定內的 session.json，不從另一程序擷取憑證，也不再要求使用者登入。清單修正版的實站唯讀驗證由已持有 MCP connection 的 pane 執行；未讀回前不能宣稱 ANIHK 可發佈。
+
 ## 自動測試與未驗證範圍
 
 假站 HTML 為依上述契約手寫的去識別化 fixtures，不是從登入頁面保存的快照，不含任何真實 Cookie、CSRF、secret 或既有 hook。假站可模擬語系 hidden、namespace 警告、textarea leading newline、保留同步、各刪除模式、部分成功與寫入逾時。

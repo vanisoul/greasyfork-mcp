@@ -17,7 +17,7 @@ test('tarball 白名單、乾淨目錄安裝、CLI／瀏覽器安裝入口與 MC
   await exec('npm',['install','--ignore-scripts','--no-audit','--no-fund',join(root,pack.filename)],{cwd:install,timeout:90_000});
   const cli=join(install,'node_modules/greasyfork-mcp/src/cli.js');
   assert.match((await exec(process.execPath,[cli,'--help'])).stdout,/Greasy Fork MCP/);
-  assert.equal((await exec(process.execPath,[cli,'--version'])).stdout.trim(),'0.1.2');
+  assert.equal((await exec(process.execPath,[cli,'--version'])).stdout.trim(),'0.1.3');
   assert.match((await exec(process.execPath,[cli,'install-browser','--dry-run'])).stdout,/chromium/i);
   const client=new Client({name:'package-smoke',version:'1.0.0'});await client.connect(new StdioClientTransport({command:process.execPath,args:[cli],env:{...process.env,GREASYFORK_MCP_DATA_DIR:join(root,'private')},stderr:'pipe'}));t.after(()=>client.close());
   assert.equal((await client.listTools()).tools.length,27);

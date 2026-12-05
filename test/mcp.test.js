@@ -21,6 +21,8 @@ test('MCP client → 真實 stdio 子程序 → 本機 HTTP 假站：登入交�
   const login=await call('login',{sshTarget:'home-dev'});assert.match(login.command,/--ssh home-dev --ticket/);
   const ticket=JSON.parse(Buffer.from(login.command.split('--ticket ')[1],'base64url'));const response=await fetch(`http://127.0.0.1:${ticket.port}/callback`,{method:'POST',headers:{'Content-Type':'application/json','X-Greasyfork-Pairing-Nonce':ticket.nonce},body:JSON.stringify({serverUrl:'https://greasyfork.org',cookie:'fixture-session'})});assert.equal(response.status,200);
   assert.equal((await call('auth_status')).authenticated,true);assert.equal((await call('current_user')).name,'fixture');
+  const own=await call('list_scripts',{mine:true,q:'ANIHK'});assert.equal(own.filterScope,'current_page');assert.deepEqual(own.scripts.map(s=>s.id),[999]);assert.equal(own.url,origin+'/zh-TW/users/42-fixture');
+  assert.ok(state.requests.some(r=>r.url==='/zh-TW/users/42-fixture'));assert.ok(!state.requests.some(r=>r.url.startsWith('/zh-TW/users/42?')));
   assert.equal((await call('source',{scriptId:999})).code,CODE);await call('script_details',{scriptId:999});await call('versions',{scriptId:999});await call('description',{scriptId:999});await call('admin_settings',{scriptId:999});
   let plan=await call('prepare_description',{scriptId:999,markdown:'新摘要與原始碼連結'});assert.equal(state.posts.length,0);
   let result=await call('execute',{planHandle:plan.planHandle,confirmation:plan.confirmation});assert.equal(result.state,'verified');assert.equal(state.code,CODE);

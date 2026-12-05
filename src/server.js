@@ -41,7 +41,7 @@ export function createApp({store=new SessionStore(),web,roots,github,loginComman
   });
   tool('current_user','取得經網站帳號表單與導覽交叉驗證的目前帳號。',{},()=>web.verify());
   tool('logout','取消登入交接、清除本機 Session 與所有確認 handle；不代表遠端撤銷。',{},async()=>{await pairing.stop();await store.clear();scripts.clear();hooks.clear();return {cleared:true,note:'只刪除此 MCP 的憑證副本；撤銷 Session 請在網站操作。'};},{readOnly:false,destructive:true,idempotent:true,openWorld:false});
-  tool('list_scripts','查公開或目前帳號腳本列表；mine=true 時可讀 deleted 分頁。',{userId:id.optional(),mine:z.boolean().default(false),deleted:z.boolean().default(false),page,q:z.string().max(500).optional()},i=>scripts.list(i));
+  tool('list_scripts','查公開或目前帳號腳本列表；mine=true 沿用經驗證的 canonical profile URL，q 僅篩選當頁並回傳 filterScope／hasMore，不自動追頁；可讀 deleted 清單。',{userId:id.optional(),mine:z.boolean().default(false),deleted:z.boolean().default(false),page,q:z.string().max(500).optional()},i=>scripts.list(i));
   tool('script_details','讀取腳本公開 JSON 詳細資料與版本 metadata。',{...scriptId,...version},i=>scripts.details(i.scriptId,i.versionId));
   tool('versions','讀取包含相同程式碼紀錄的版本列表。',{...scriptId,page},i=>scripts.versions(i.scriptId,i.page));
   tool('source','讀取原始碼或安裝 metadata，回傳 SHA-256，不改動空白。',{...scriptId,...version,metadata:z.boolean().default(false)},i=>scripts.source(i.scriptId,i.versionId,i.metadata));

@@ -38,7 +38,7 @@ export class WebClient {
     const allowed = target => target.origin === this.origin || (anonymous && !write && this.origin === SITE && ((target.origin === 'https://update.greasyfork.org' && /^\/scripts\/\d+(?:\/|\.)/.test(target.pathname)) || (target.origin === 'https://api.greasyfork.org' && /^\/zh-TW\/(?:scripts|users)(?:[/.]|$)/.test(target.pathname))));
     for (let n = 0; n < 6; n++) {
       if (!allowed(url) || url.username || url.password) fail('unsafe_redirect', '已阻擋跨來源請求，未傳送 Cookie。');
-      const headers = { Accept: 'text/html,application/json', 'User-Agent': `${PACKAGE_NAME}/${VERSION}` };
+      const headers = { Accept: url.pathname.endsWith('.json')?'application/json':'text/html', 'User-Agent': `${PACKAGE_NAME}/${VERSION}` };
       if (secret) headers.Cookie = `_greasyfork_session=${secret}`;
       if (method !== 'GET') { headers.Origin = this.origin; headers.Referer = this.origin + '/'; }
       if (body) headers['Content-Type'] = 'application/x-www-form-urlencoded';
@@ -65,7 +65,14 @@ export class WebClient {
         for await (const chunk of response.body ?? []) { bytes += chunk.length; if(bytes > 5_000_000) { await response.body?.cancel().catch(() => {}); fail('response_too_large', '網站回應過大。'); } chunks.push(chunk); }
         text = Buffer.concat(chunks).toString('utf8');
       } catch(e) { if(e instanceof SafeError) throw e; fail(write ? 'unknown' : 'network_error', '讀取回應失敗；寫入可能已完成，請先讀回。'); }
-      if ([403, 429].includes(response.status) || response.headers.get('cf-mitigated') === 'challenge' || challenge(text)) fail('site_blocked', '網站機器人驗證或流量限制，已停止；不嘗試繞過。', { httpStatus: response.status, outcome: write ? 'unknown' : 'rejected' });
+      const challengeHeader=response.headers.get('cf-mitigated')==='challenge';
+      const challengePage=challenge(text);
+      if ([403, 429].includes(response.status) || challengeHeader || challengePage) {
+        const responseKind=challengeHeader||challengePage?'challenge':response.status===429?'rate_limited':'forbidden';
+        // 只回傳已知分類與數字路徑／slug；不包含 Cookie、token、原始 HTML、query 或任意回應標頭。
+        const responsePath=/^\/zh-TW\/(?:users|scripts)\/(?:[0-9]+(?:-[^/?#]+)?(?:\/(?:admin|delete|versions(?:\/new)?))?|edit|webhook-info)$/.test(url.pathname)?url.pathname:'[其他站台路徑]';
+        fail('site_blocked',responseKind==='challenge'?'網站回傳驗證頁，已停止，不嘗試繞過。':responseKind==='rate_limited'?'網站回傳 HTTP 429，已停止，不自動重試。':'網站回傳 HTTP 403，原因尚未確定；已停止，不自動重試或變更標頭繞過。',{httpStatus:response.status,outcome:write?'unknown':'rejected',responseKind,responsePath,challengeHeader,challengePage});
+      }
       if (response.status === 401) fail('not_authenticated', 'Session 已失效，請重新登入。');
       if (!response.ok && ![404, 410, 422].includes(response.status)) fail(write ? 'unknown' : 'http_error', '網站拒絕操作；請讀回確認狀態。', { httpStatus: response.status });
       if (persistCookie && secret !== initialSecret) {
@@ -82,7 +89,7 @@ export class WebClient {
     const doc = page.document();
     const name = doc.querySelector('input[name="user[name]"]')?.value;
     const links = [...doc.querySelectorAll('#nav-user-info a[href], a.user-profile-link[href]')];
-    const account = links.map(a => ({ name: a.textContent.trim(), path: new URL(a.href).pathname })).find(a => /^\/zh-TW\/users\/\d+(?:-|$)/.test(a.path) && a.name === name);
+    const account = links.map(a => ({ name: a.textContent.trim(), url: new URL(a.href) })).filter(a=>a.url.origin===this.origin&&!a.url.username&&!a.url.password&&!a.url.search&&!a.url.hash).map(a=>({name:a.name,path:a.url.pathname})).find(a => /^\/zh-TW\/users\/\d+(?:-[^/]+)?$/.test(a.path) && a.name === name);
     if (page.status !== 200 || !name || !account || !doc.querySelector('form input[name="user[name]"]')) fail('not_authenticated', '無法驗證登入帳號；HTTP 200 不代表已登入。');
     return { id: Number(account.path.match(/\/users\/(\d+)/)[1]), name, url: this.origin + account.path };
   }

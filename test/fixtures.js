@@ -16,6 +16,7 @@ export async function fakeSite(t) {
     const path=new URL(req.url,'http://localhost').pathname;
     const authenticated=req.headers.cookie==='_greasyfork_session=fixture-session';
     if(path==='/zh-TW/users/edit')return res.end(authenticated?'<div id="nav-user-info"><a href="/zh-TW/users/42-fixture">fixture</a></div><form><input name="user[name]" value="fixture"></form>':'<form action="/users/sign_in"><input name="email"></form>');
+    if(path==='/zh-TW/users/42-fixture')return res.end('<title>fixture</title><ol id="user-script-list"><li data-script-id="999"><a class="script-link" href="/zh-TW/scripts/999-fixture">ANIHK fixture</a><span class="script-description">播放測試</span></li><li data-script-id="998"><a class="script-link" href="/zh-TW/scripts/998-other">Other</a></li></ol>');
     if(req.method==='POST') {
       if(!authenticated){res.statusCode=401;return res.end();}
       let body='';for await(const chunk of req)body+=chunk;

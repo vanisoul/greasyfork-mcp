@@ -19,12 +19,28 @@ export class ScriptService {
     try { return JSON.parse(r.text); } catch { fail('unexpected_response','網站未提供預期 JSON，可能尚未登入或契約已變更。'); }
   }
   async list({userId, mine=false, page=1, q, deleted=false}={}) {
-    if(mine) userId=(await this.web.verify()).id;
+    const user=mine?await this.web.verify():undefined;
+    if(user) userId=user.id;
     if(deleted && !mine) fail('requires_owner','刪除分頁僅允許目前帳號。');
     if(mine) {
-      const r=await this.web.request(`/zh-TW/users/${userId}?page=${page}`);
+      // 使用帳號頁交叉驗證過的實際 profile URL，不重建 ID／slug、不替首頁增加 query。
+      const url=new URL(user.url);
+      if(url.origin!==this.web.origin || url.username || url.password || !new RegExp(`^/zh-TW/users/${user.id}(?:-[^/]+)?$`).test(url.pathname)) fail('profile_target_mismatch','已驗證帳號的個人頁網址不符合本站與帳號 ID。');
+      url.search='';url.hash='';if(page>1)url.searchParams.set('page',String(page));
+      const r=await this.web.request(url.href);
+      if(r.status!==200) fail('profile_unavailable','個人頁未回傳正常清單；不將登入頁或錯誤頁視為空清單。',{httpStatus:r.status});
       const doc=r.document();
-      return {userId,page,deleted,scripts:[...doc.querySelectorAll(deleted?'#user-deleted-script-list [data-script-id]':'[data-script-id]')].filter(e=>deleted||!e.closest('#user-deleted-script-list')).map(e=>({id:Number(e.getAttribute('data-script-id')),name:e.querySelector('.script-link')?.textContent,url:e.querySelector('.script-link')?.href})),url:r.url};
+      if(doc.querySelector('input[type="password"]')) fail('not_authenticated','個人頁導向登入畫面，未清除現有 Session；請先查登入狀態。');
+      const scope=deleted?'#user-deleted-script-list [data-script-id]':'[data-script-id]';
+      const needle=q?.trim().toLocaleLowerCase();
+      const scripts=[...doc.querySelectorAll(scope)].filter(e=>deleted||!e.closest('#user-deleted-script-list')).map(e=>{
+        const link=e.querySelector('.script-link');const target=link?new URL(link.getAttribute('href'),r.url):undefined;
+        const id=Number(e.getAttribute('data-script-id'));
+        if(!Number.isSafeInteger(id)||id<=0||!target||target.origin!==this.web.origin||!new RegExp(`^/zh-TW/scripts/${id}(?:-[^/]+)?$`).test(target.pathname))return null;
+        return {id,name:link.textContent.trim(),description:e.querySelector('.script-description')?.textContent.trim()??'',url:target.href};
+      }).filter(Boolean).filter(s=>!needle||`${s.name}\n${s.description}`.toLocaleLowerCase().includes(needle));
+      const next=[...doc.querySelectorAll('a[rel~="next"][href]')].map(a=>new URL(a.getAttribute('href'),r.url)).find(u=>u.origin===url.origin&&u.pathname===url.pathname);
+      return {userId,page,deleted,q:q??null,filterScope:'current_page',hasMore:!!next,scripts,url:r.url,httpStatus:r.status,note:'q 只篩選目前頁面，不代表帳號所有分頁搜尋結果；未自動追頁或重試。'};
     }
     const query=new URLSearchParams({page:String(page)});if(q)query.set('q',q);
     return this.json(userId?`/zh-TW/users/${userId}.json?${query}`:`/zh-TW/scripts.json?${query}`,!mine);
