@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp,rm,mkdir,readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+const exec=promisify(execFile);
+test('tarball 白名單、乾淨目錄安裝、CLI／瀏覽器安裝入口與 MCP client smoke', {timeout:120_000},async t=>{
+  const root=await mkdtemp(join(tmpdir(),'gf-package-'));t.after(()=>rm(root,{recursive:true,force:true}));
+  const {stdout}=await exec('npm',['pack','--json','--pack-destination',root]);const output=JSON.parse(stdout);const pack=Array.isArray(output)?output[0]:Object.values(output)[0];
+  assert.ok(pack.files.some(f=>f.path==='src/cli.js'));assert.ok(pack.files.some(f=>f.path==='README.md'));
+  assert.ok(pack.files.every(f=>!f.path.startsWith('test/')&&!f.path.includes('session.json')&&!f.path.includes('.pi/')));
+  const install=join(root,'install');await mkdir(install);
+  await exec('npm',['install','--ignore-scripts','--no-audit','--no-fund',join(root,pack.filename)],{cwd:install,timeout:90_000});
+  const cli=join(install,'node_modules/greasyfork-mcp/src/cli.js');
+  assert.match((await exec(process.execPath,[cli,'--help'])).stdout,/Greasy Fork MCP/);
+  assert.equal((await exec(process.execPath,[cli,'--version'])).stdout.trim(),'0.1.0');
+  assert.match((await exec(process.execPath,[cli,'install-browser','--dry-run'])).stdout,/chromium/i);
+  const client=new Client({name:'package-smoke',version:'1.0.0'});await client.connect(new StdioClientTransport({command:process.execPath,args:[cli],env:{...process.env,GREASYFORK_MCP_DATA_DIR:join(root,'private')},stderr:'pipe'}));t.after(()=>client.close());
+  assert.equal((await client.listTools()).tools.length,27);
+  assert.equal((await client.callTool({name:'greasyfork_auth_status',arguments:{}})).structuredContent.authenticated,false);
+});
