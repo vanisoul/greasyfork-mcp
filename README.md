@@ -2,7 +2,7 @@
 
 以正常 HTTPS 網站表單與 CSRF 管理 Greasy Fork 腳本的 stdio MCP。**Cookie 不進模型對話；瀏覽器在自己的 Mac，遠端 server 不需要 DISPLAY。**
 
-目前版本 **0.1.0，尚未發布 npm**。已完成本機假站與 MCP client 測試，尚未完成真實帳號登入／寫入驗收。網站表單可能變動，請先預覽再確認，不要將未知結果當成失敗而直接重送。
+目前版本 **0.1.0**。npm 上架狀態請以 [npm 套件頁](https://www.npmjs.com/package/greasyfork-mcp) 與 [GitHub 發布 workflow](https://github.com/vanisoul/greasyfork-mcp/actions/workflows/publish.yml) 為準；套件尚未上架時可使用下方 tarball 流程。已完成本機假站與 MCP client 測試，尚未完成真實帳號登入／寫入驗收。網站表單可能變動，請先預覽再確認，不要將未知結果當成失敗而直接重送。
 
 ## 開始使用
 
@@ -16,7 +16,22 @@ npm run check
 npm pack
 ```
 
-不需 TypeScript build。開發版 MCP 設定：
+不需 TypeScript build。正式上架後可直接使用：
+
+```json
+{
+  "mcpServers": {
+    "greasyfork": {
+      "command": "npx",
+      "args": ["--yes", "greasyfork-mcp@0.1.0"]
+    }
+  }
+}
+```
+
+Mac 安裝瀏覽器使用 `npx --yes greasyfork-mcp@0.1.0 install-browser`；之後呼叫 `greasyfork_login({"sshTarget":"home-dev"})`，在 Mac 執行回傳指令。正式版不需 `GREASYFORK_LOGIN_PACKAGE` 覆寫。
+
+開發版 MCP 設定：
 
 ```json
 {
@@ -190,6 +205,54 @@ node src/cli.js --help
 測試不使用真實 Cookie、secret 或正式腳本寫入。`test/fixtures.js` 為手工建立的去識別化 HTML 假站，契約依據見 [docs/contracts.md](docs/contracts.md)。包含 callback 防偽造／過期／重播／並行、權限、CSRF、警告、textarea leading newline、同步、推薦、刪除／復原、部分成功與逾時；`test/mcp.test.js` 以官方 MCP client 實際啟動 stdio 子程序呼叫 tools。
 
 目前未完成真實 Mac 瀏覽器＋SSH 端到端交接、真實帳號寫入、新建／redirect／restore 實站測試。公開唯讀檢查曾成功讀到正式腳本原始碼，其餘網站頁面遇 challenge 即停止；不代表整站可用。正式寫入驗收須另取得使用者授權與**測試專用腳本**，不可拿既有正式成果或 hook 當測試對象。
+
+## GitHub CI 與 npm 發布
+
+本機 `origin` 是 Gitea，既有鏡像會將 push 同步到 `vanisoul/greasyfork-mcp`。**CI/CD 在 GitHub Actions 執行**，不新增 Gitea 發布工作，也不在 workflow 再做一次跨站 push。
+
+- `.github/workflows/ci.yml`：GitHub 收到 main push、PR 或手動觸發後，在 Node 22／24 執行完整測試與套件打包檢查。
+- `.github/workflows/publish.yml`：GitHub 收到 `v*` Tag 後，確認版本與 Tag 一致，Tag commit 屬於 main 歷史，再測試及打包。
+- verify job 不具 OIDC 權限；保存唯一 tarball、來源 SHA 與 SHA-512 manifest，傳給獨立 publish job。
+- publish job 使用 Node 24、npm 11.21.1、GitHub-hosted runner 與 `id-token: write`，下載同一份 artifact 並重新驗證後，直接 `npm publish --access=public --provenance=true`。
+- 發布時使用獨立暫存 npm 設定與工作目錄，移除長效 Token 與 npm_config 覆寫；不使用 staged publishing、不需要 repo 內的 NPM_TOKEN。
+
+### npm Trusted Publisher 設定
+
+由具有 npm 套件權限的使用者在 npm 設定：
+
+| 欄位 | 值 |
+|---|---|
+| Organization or user | `vanisoul` |
+| Repository | `greasyfork-mcp` |
+| Workflow filename | `publish.yml`（只填檔名） |
+| Environment name | 留空 |
+| Allowed actions | 允許直接 `npm publish` |
+
+其他套件的 Trusted Publisher 不會自動沿用。若為首次上架，需先確認 npm 對新套件的初始化／授權狀態；`ENEEDAUTH` 不足以判定唯一原因。請檢查套件 owner、repository、workflow、Allowed actions 與 OIDC 權限，不在 runner 執行互動式 npm login 或新增長效 Token。
+
+### 發布指令
+
+版本預定為 `0.1.0`，首次發布使用 `v0.1.0`。先完成測試、提交並合併到 main：
+
+```bash
+git switch main
+npm ci --ignore-scripts
+npm run check
+npm run check:release
+npm run release:pack
+```
+
+確認 npm Trusted Publisher 後建立新 Tag 並推送到既有 origin，由鏡像送到 GitHub：
+
+```bash
+git tag -a v0.1.0 -m "release: v0.1.0"
+git push origin main
+git push origin v0.1.0
+```
+
+若 Tag 尚未同步到 GitHub，先檢查鏡像設定與同步結果，不額外對 GitHub 重複 push。已存在的 Tag 不擅自移動或強制覆寫；更改 workflow 後重新執行舊 Tag，仍會使用舊 commit 的程式。npm 版本不可覆寫；下一版須更新 package.json、登入指令版本與更新紀錄。
+
+發布結果以 GitHub Actions 與 `npm view greasyfork-mcp@0.1.0 version dist.integrity` 讀回驗證；Git push 成功不等於 npm 已上架。
 
 ## 授權
 

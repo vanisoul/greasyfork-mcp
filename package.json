@@ -4,9 +4,13 @@
   "description": "Greasy Fork MCP：安全登入交接與腳本管理",
   "type": "module",
   "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/vanisoul/greasyfork-mcp.git" },
+  "homepage": "https://github.com/vanisoul/greasyfork-mcp#readme",
+  "bugs": { "url": "https://github.com/vanisoul/greasyfork-mcp/issues" },
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
   "engines": { "node": ">=22.12" },
   "bin": { "greasyfork-mcp": "src/cli.js" },
-  "files": ["src", "README.md", "LICENSE", "docs"],
-  "scripts": { "test": "node --test test/*.test.js", "check": "node --check src/cli.js && npm test", "start": "node src/cli.js" },
+  "files": ["src", "README.md", "CHANGELOG.md", "LICENSE", "docs"],
+  "scripts": { "test": "node --test test/*.test.js", "check": "node --check src/cli.js && npm test", "start": "node src/cli.js", "check:release": "node scripts/check-release.mjs", "release:pack": "node scripts/release.mjs pack", "release:publish-oidc": "node scripts/release.mjs publish-oidc", "prepublishOnly": "npm run check:release && npm run check" },
   "dependencies": { "@modelcontextprotocol/sdk": "1.32.2", "jsdom": "^27.0.0", "playwright": "1.64.1", "zod": "4.6.7" }
 }
