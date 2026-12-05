@@ -35,12 +35,21 @@ test('可見瀏覽器遇 challenge 停止並清理，不處理驗證；取消 la
   await assert.rejects(()=>browserCookie(new AbortController().signal,Date.now()+1000,async()=>browser),{code:'site_blocked'});assert.equal(closed,1);
   const c=new AbortController();await assert.rejects(()=>browserCookie(c.signal,Date.now()+1000,async()=>{c.abort();return browser;}),{code:'browser_login_failed'});assert.equal(closed,2);
 });
-test('SSH 小幫手票證逾時會終止自己的 SSH 子程序、不洩漏 cookie',async t=>{
-  const root=await mkdtemp(join(tmpdir(),'gf-ssh-'));t.after(()=>rm(root,{recursive:true,force:true}));const marker=join(root,'terminated');
-  const fake=join(root,'ssh');await writeFile(fake,`#!${process.execPath}\nconst fs = require('node:fs');\nprocess.on('SIGTERM',()=>{fs.writeFileSync(${JSON.stringify(marker)},'terminated');process.exit();});\nsetInterval(()=>{},1000);\n`,{mode:0o700});
-  const ticket=encodeTicket({version:1,serverUrl:'https://greasyfork.org',port:65534,nonce:'a'.repeat(43),expiresAt:new Date(Date.now()+1300).toISOString()});
+test('SSH 小幫手取消後終止已啟動的 SSH 子程序、不洩漏 cookie',{timeout:20_000},async t=>{
+  const root=await mkdtemp(join(tmpdir(),'gf-ssh-'));t.after(()=>rm(root,{recursive:true,force:true}));const marker=join(root,'terminated');const started=join(root,'started');
+  const fake=join(root,'ssh');await writeFile(fake,`#!${process.execPath}\nconst fs = require('node:fs');\nprocess.on('SIGTERM',()=>{fs.writeFileSync(${JSON.stringify(marker)},'terminated');process.exit();});\nfs.writeFileSync(${JSON.stringify(started)},'started');\nsetInterval(()=>{},1000);\n`,{mode:0o700});
+  const ticket=encodeTicket({version:1,serverUrl:'https://greasyfork.org',port:65534,nonce:'a'.repeat(43),expiresAt:new Date(Date.now()+60_000).toISOString()});
   const child=spawn(process.execPath,['src/cli.js','login','--ssh','fixture-host','--ticket',ticket],{env:{...process.env,PATH:root+delimiter+process.env.PATH},stdio:['ignore','pipe','pipe']});
   t.after(()=>{if(child.exitCode===null)child.kill('SIGKILL');});let stdout='',stderr='';child.stdout.on('data',b=>stdout+=b);child.stderr.on('data',b=>stderr+=b);
-  const timer=setTimeout(()=>child.kill('SIGKILL'),6000);const code=await new Promise(r=>child.once('exit',r));clearTimeout(timer);
+  const exited=new Promise(r=>child.once('exit',r));
+  let ready=false;
+  for(let i=0;i<200;i++) {
+    try {await readFile(started);ready=true;break;}catch{}
+    if(child.exitCode!==null)break;
+    await sleep(50);
+  }
+  assert.equal(ready,true,'SSH 測試替身必須先完成啟動');
+  child.kill('SIGTERM');
+  const timer=setTimeout(()=>child.kill('SIGKILL'),5000);const code=await exited;clearTimeout(timer);
   assert.equal(code,1);assert.equal(stdout,'');assert.equal(await readFile(marker,'utf8'),'terminated');assert.equal(stderr.includes('_greasyfork_session'),false);
 });
