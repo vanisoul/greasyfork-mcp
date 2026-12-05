@@ -31,8 +31,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
+      - name: 準備隔離 OpenSSH 回歸測試
+        run: sudo apt-get update && sudo apt-get install -y openssh-server && sudo mkdir -p /run/sshd
       - run: npm ci --ignore-scripts
       - name: 驗證安全邊界、MCP 端到端與乾淨套件安裝
         run: npm run check
+        env:
+          GREASYFORK_REQUIRE_SSH_TEST: '1'
       - name: 檢查套件打包內容
         run: npm pack --dry-run

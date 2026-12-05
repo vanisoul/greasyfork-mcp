@@ -9,10 +9,10 @@ import { ScriptService } from './scripts.js';
 import { WebhookService } from './webhook.js';
 import { fail, safeError } from './errors.js';
 
-export function createApp({store=new SessionStore(),web,roots,github,loginCommand=`npx --yes '${(process.env.GREASYFORK_LOGIN_PACKAGE || 'greasyfork-mcp@0.1.0').replaceAll("'", "'\\''")}' login`}={}) {
+export function createApp({store=new SessionStore(),web,roots,github,loginCommand=`npx --yes '${(process.env.GREASYFORK_LOGIN_PACKAGE || 'greasyfork-mcp@0.1.1').replaceAll("'", "'\\''")}' login`}={}) {
   web??=new WebClient(store);roots??=(process.env.GREASYFORK_CODE_ROOTS??'').split(delimiter).filter(Boolean);
   const pairing=new PairingService(web,store);const scripts=new ScriptService(web,roots);const hooks=new WebhookService(web,github);
-  const server=new McpServer({name:'greasyfork-mcp',version:'0.1.0'});
+  const server=new McpServer({name:'greasyfork-mcp',version:'0.1.1'});
   let writeActive=false;
   function tool(name,description,inputSchema,handler,{readOnly=true,destructive=false,idempotent=readOnly,openWorld=true,serialize=!readOnly}={}) {
     server.registerTool('greasyfork_'+name,{description,inputSchema,annotations:{readOnlyHint:readOnly,destructiveHint:destructive,idempotentHint:idempotent,openWorldHint:openWorld}},async input=>{

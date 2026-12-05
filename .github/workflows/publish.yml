@@ -47,11 +47,15 @@ jobs:
           package-manager-cache: false
       - name: 確認 Tag 版本、來源 commit 與 main 歷史
         run: node scripts/check-release.mjs
+      - name: 準備隔離 OpenSSH 回歸測試
+        run: sudo apt-get update && sudo apt-get install -y openssh-server && sudo mkdir -p /run/sshd
       - run: npm ci --ignore-scripts
         working-directory: release-source
       - name: 測試指定 Tag 的套件
         run: npm run check
         working-directory: release-source
+        env:
+          GREASYFORK_REQUIRE_SSH_TEST: '1'
       - name: 打包指定 Tag 並記錄來源 SHA
         run: node scripts/release.mjs pack
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
