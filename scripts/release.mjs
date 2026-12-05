@@ -2,10 +2,10 @@ import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
+const root = resolve(process.env.RELEASE_SOURCE_DIR || fileURLToPath(new URL('../', import.meta.url)));
 const registry = 'https://registry.npmjs.org/';
 export const repository = 'vanisoul/greasyfork-mcp';
 const artifactDir = join(root, '.release');
@@ -13,7 +13,9 @@ const manifestFile = join(artifactDir, 'manifest.json');
 
 export function assertOidcContext(pkg, env) {
   if (env.GITHUB_ACTIONS !== 'true' || env.GITHUB_REPOSITORY !== repository) throw new Error('OIDC 僅允許正式 GitHub repository。');
-  if (env.GITHUB_REF !== `refs/tags/v${pkg.version}`) throw new Error('OIDC 發布 Tag 必須與 package.json 版本完全一致。');
+  if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+    if(env.GITHUB_REF !== 'refs/heads/main' || env.RELEASE_TAG !== `v${pkg.version}` || !/^[a-f0-9]{40}$/.test(env.RELEASE_SOURCE_SHA ?? '')) throw new Error('手動 OIDC 發布僅接受 main workflow 與已驗證版本 Tag。');
+  } else if (env.GITHUB_REF !== `refs/tags/v${pkg.version}`) throw new Error('OIDC 發布 Tag 必須與 package.json 版本完全一致。');
   if (!/^[a-f0-9]{40}$/.test(env.GITHUB_SHA ?? '')) throw new Error('缺少有效的來源 commit SHA。');
   if (pkg.repository?.url !== `git+https://github.com/${repository}.git`) throw new Error('package.json repository.url 不符。');
   if (pkg.private || pkg.publishConfig?.access !== 'public') throw new Error('必須是明確允許公開發布的套件。');
@@ -54,7 +56,7 @@ async function run(command, args, options = {}) {
 
 export async function publishOidc(pkg, manifest, bytes, archive, env = process.env, execute = run) {
   assertOidcContext(pkg, env);
-  assertManifest(pkg, manifest, bytes, env.GITHUB_SHA);
+  assertManifest(pkg, manifest, bytes, env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? env.RELEASE_SOURCE_SHA : env.GITHUB_SHA);
   await withOidcEnvironment(env, (clean, cwd) => execute('npm', [
     'publish', archive, '--access=public', `--registry=${registry}`, '--ignore-scripts', '--provenance=true', '--json',
   ], { env: clean, cwd }));
@@ -73,9 +75,17 @@ async function main(mode) {
       sha512: createHash('sha512').update(await readFile(archive)).digest('hex'),
     }, null, 2) + '\n');
   } else if (mode === 'publish-oidc') {
-    assertOidcContext(pkg, process.env);
+    const env = { ...process.env };
+    if(env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+      const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+      if(env.RELEASE_TAG !== `v${pkg.version}`) throw new Error('指定 Tag 與套件版本不符。');
+      env.RELEASE_SOURCE_SHA = git('rev-parse', 'HEAD');
+      if(env.RELEASE_SOURCE_SHA !== git('rev-parse', '--verify', `refs/tags/${env.RELEASE_TAG}^{commit}`)) throw new Error('來源並非指定 Tag。');
+      git('merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main');
+    }
+    assertOidcContext(pkg, env);
     const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
-    await publishOidc(pkg, manifest, await readFile(archive), archive);
+    await publishOidc(pkg, manifest, await readFile(archive), archive, env);
   } else throw new Error('請指定 pack 或 publish-oidc。');
 }
 

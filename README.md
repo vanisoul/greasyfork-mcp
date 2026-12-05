@@ -252,7 +252,15 @@ git push origin v0.1.0
 
 若 Tag 尚未同步到 GitHub，先檢查鏡像設定與同步結果，不額外對 GitHub 重複 push。已存在的 Tag 不擅自移動或強制覆寫；更改 workflow 後重新執行舊 Tag，仍會使用舊 commit 的程式。npm 版本不可覆寫；下一版須更新 package.json、登入指令版本與更新紀錄。
 
-發布結果以 GitHub Actions 與 `npm view greasyfork-mcp@0.1.0 version dist.integrity` 讀回驗證；Git push 成功不等於 npm 已上架。
+若既有 Tag 已同步但沒有對應的發布執行紀錄，可從 GitHub 的 `Publish npm package` → `Run workflow`，選擇 **main** 並輸入既有 Tag（例如 `v0.1.0`），或執行：
+
+```bash
+gh workflow run publish.yml --repo vanisoul/greasyfork-mcp --ref main -f tag=v0.1.0
+```
+
+手動入口使用 main 的發布流程，另外 checkout 指定 Tag 的原始碼；核對版本、Tag commit、main 歷史與 artifact SHA-512 後才直接發布。它不移動舊 Tag，也不把 workflow commit 冒充套件來源 commit。
+
+發布結果以 GitHub Actions 與 `npm view greasyfork-mcp@0.1.0 version dist.integrity` 讀回驗證；Git push 成功不等於 npm 已上架。這是與參考案例相同的 **直接 npm publish**，不會在 Staged Packages 產生待審請求。
 
 ## 授權
 

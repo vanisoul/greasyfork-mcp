@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 
 export function assertReleaseSource(pkg, source) {
   if (pkg.private === true) throw new Error('package.json 不得是 private package。');
@@ -15,9 +16,12 @@ export function assertReleaseSource(pkg, source) {
 }
 
 async function main() {
-  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
-  const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
-  const ref = process.env.GITHUB_REF;
+  const root = resolve(process.env.RELEASE_SOURCE_DIR || fileURLToPath(new URL('../', import.meta.url)));
+  const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const manual = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  if(manual && (process.env.GITHUB_REF !== 'refs/heads/main' || process.env.GITHUB_REPOSITORY !== 'vanisoul/greasyfork-mcp')) throw new Error('手動發布只接受正式 repository 的 main workflow。');
+  const ref = manual ? 'refs/tags/' + process.env.RELEASE_TAG : process.env.GITHUB_REF;
   const head = git('rev-parse', 'HEAD');
   let onMain = false;
   if (ref) {
@@ -26,7 +30,9 @@ async function main() {
       onMain = true;
     } catch { /* fetch-depth: 0 必須取得 main 歷史，否則拒絕發布。 */ }
   }
-  assertReleaseSource(pkg, { ref, branch: git('branch', '--show-current'), head, sha: process.env.GITHUB_SHA, onMain });
+  const tagSha = ref?.startsWith('refs/tags/') ? git('rev-parse', '--verify', ref + '^{commit}') : undefined;
+  if(ref && tagSha !== head) throw new Error('Checkout 必須精確對應指定 Tag，不接受 main 的不同 commit。');
+  assertReleaseSource(pkg, { ref, branch: git('branch', '--show-current'), head, sha: manual ? tagSha : process.env.GITHUB_SHA, onMain });
   console.log(`發布來源驗證通過：${pkg.name}@${pkg.version}，來源 ${ref ?? 'main'}。`);
 }
 

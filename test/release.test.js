@@ -22,6 +22,16 @@ test('OIDC 僅接受正式 repository、版本 Tag 與 GitHub-hosted runner', ()
   ]) assert.throws(() => assertOidcContext(pkg, { ...env, ...patch }));
 });
 
+test('手動發布只接受正式 main workflow、正確 Tag 與來源 SHA，不冒用 workflow SHA', async () => {
+  const manual={...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REF:'refs/heads/main',RELEASE_TAG:'v0.1.0',RELEASE_SOURCE_SHA:'b'.repeat(40)};
+  assert.doesNotThrow(()=>assertOidcContext(pkg,manual));
+  for(const patch of [{GITHUB_REF:'refs/heads/feature'},{RELEASE_TAG:'v9.0.0'},{RELEASE_SOURCE_SHA:''}])assert.throws(()=>assertOidcContext(pkg,{...manual,...patch}));
+  const bytes=Buffer.from('manual-fixture');
+  const manifest={name:pkg.name,version:pkg.version,repository:pkg.repository.url,filename:'greasyfork-mcp-0.1.0.tgz',sourceSha:manual.RELEASE_SOURCE_SHA,sha512:createHash('sha512').update(bytes).digest('hex')};
+  let called=0;await publishOidc(pkg,manifest,bytes,'/tmp/manual.tgz',manual,async()=>{called++;});assert.equal(called,1);
+  await assert.rejects(()=>publishOidc(pkg,{...manifest,sourceSha:manual.GITHUB_SHA},bytes,'/tmp/manual.tgz',manual,async()=>{called++;}));assert.equal(called,1);
+});
+
 test('本機發布只接受 main，CI 則接受 main 歷史中的正確 Tag', () => {
   assert.doesNotThrow(() => assertReleaseSource(pkg, { branch: 'main' }));
   assert.throws(() => assertReleaseSource(pkg, { branch: 'feat/test' }));

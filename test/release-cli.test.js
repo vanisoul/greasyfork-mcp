@@ -43,6 +43,7 @@ writeFileSync(process.env.TEST_CAPTURE, JSON.stringify({
   const env = {
     ...process.env, PATH: `${join(root, 'bin')}${delimiter}${process.env.PATH}`, TEST_CAPTURE: capture,
     GITHUB_ACTIONS: 'true', GITHUB_REPOSITORY: 'vanisoul/greasyfork-mcp', GITHUB_REF: 'refs/tags/v0.1.0',
+    GITHUB_EVENT_NAME:'push', RELEASE_SOURCE_DIR:root,
     GITHUB_SHA: 'a'.repeat(40), RUNNER_ENVIRONMENT: 'github-hosted',
     ACTIONS_ID_TOKEN_REQUEST_URL: 'https://example.com/oidc', ACTIONS_ID_TOKEN_REQUEST_TOKEN: 'test-only-oidc',
     NPM_TOKEN: 'test-only-long-token', NODE_AUTH_TOKEN: 'test-only-long-token',
